@@ -1,0 +1,149 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Note: SQLite doesn't support enums, so we use String with constraints
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  role      String   @default("USER") // USER, MODERATOR, ADMIN
+  avatar    String?
+  bio       String?
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  problems     Problem[]
+  solutions    Solution[]
+  comments     Comment[]
+  votes        Vote[]
+  notifications Notification[]
+  flags        Flag[]
+
+  @@map("users")
+}
+
+model Problem {
+  id          String        @id @default(cuid())
+  title       String
+  description String
+  status      String   @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED, CLOSED
+  location    String?
+  latitude    Float?
+  longitude   Float?
+  tags        String   // JSON string array
+  images      String   // JSON string array
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  authorId String
+  author   User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  solutions Solution[]
+  comments  Comment[]
+  votes     Vote[]
+  flags     Flag[]
+
+  @@map("problems")
+}
+
+model Solution {
+  id          String         @id @default(cuid())
+  title       String
+  description String
+  status      String   @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  images      String   // JSON string array
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Relations
+  problemId String
+  problem   Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  votes     Vote[]
+  flags     Flag[]
+
+  @@map("solutions")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  problemId  String?
+  problem    Problem? @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  solutionId String?
+  solution   Solution? @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  type      String   // "upvote" or "downvote"
+  createdAt DateTime @default(now())
+
+  // Relations
+  problemId  String?
+  problem    Problem? @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  solutionId String?
+  solution   Solution? @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, problemId])
+  @@unique([userId, solutionId])
+  @@map("votes")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  message   String
+  type      String   // "problem_created", "solution_proposed", "vote_received", etc.
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Flag {
+  id        String   @id @default(cuid())
+  reason    String
+  details   String?
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  problemId  String?
+  problem    Problem? @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  solutionId String?
+  solution   Solution? @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("flags")
+}
